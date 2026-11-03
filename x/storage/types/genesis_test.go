@@ -3,7 +3,7 @@ package types_test
 import (
 	"testing"
 
-	"atlas/x/storage/types"
+	"github.com/atlas-depin/atlas/x/storage/types"
 
 	"github.com/stretchr/testify/require"
 )

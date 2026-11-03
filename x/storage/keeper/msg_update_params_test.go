@@ -3,8 +3,8 @@ package keeper_test
 import (
 	"github.com/stretchr/testify/require"
 
-	"atlas/x/storage/keeper"
-	"atlas/x/storage/types"
+	"github.com/atlas-depin/atlas/x/storage/keeper"
+	"github.com/atlas-depin/atlas/x/storage/types"
 )
 
 func (suite *KeeperTestSuite) TestMsgUpdateParams() {

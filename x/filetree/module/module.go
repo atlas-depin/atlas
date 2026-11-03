@@ -14,8 +14,8 @@ import (
 	"github.com/grpc-ecosystem/grpc-gateway/runtime"
 	"google.golang.org/grpc"
 
-	"atlas/x/filetree/keeper"
-	"atlas/x/filetree/types"
+	"github.com/atlas-depin/atlas/x/filetree/keeper"
+	"github.com/atlas-depin/atlas/x/filetree/types"
 )
 
 var (

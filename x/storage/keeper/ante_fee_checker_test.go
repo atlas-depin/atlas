@@ -5,8 +5,8 @@ import (
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	protov2 "google.golang.org/protobuf/proto"
 
-	"atlas/x/storage/ante"
-	"atlas/x/storage/types"
+	"github.com/atlas-depin/atlas/x/storage/ante"
+	"github.com/atlas-depin/atlas/x/storage/types"
 )
 
 // fakeFeeTx implements sdk.FeeTx for testing the ProveFileExemptChecker.

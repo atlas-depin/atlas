@@ -7,7 +7,7 @@ import (
 
 	"github.com/cespare/xxhash"
 
-	"atlas/x/storage/types"
+	"github.com/atlas-depin/atlas/x/storage/types"
 
 	"github.com/stretchr/testify/require"
 )

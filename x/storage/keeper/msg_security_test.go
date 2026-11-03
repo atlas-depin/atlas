@@ -5,7 +5,7 @@ import (
 
 	"cosmossdk.io/math"
 
-	"atlas/x/storage/types"
+	"github.com/atlas-depin/atlas/x/storage/types"
 )
 
 // Security audit: no handler may write state belonging to another account.

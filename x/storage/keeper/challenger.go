@@ -1,9 +1,9 @@
 package keeper
 
 import (
-	"atlas/x/storage/types"
 	"encoding/binary"
 	"fmt"
+	"github.com/atlas-depin/atlas/x/storage/types"
 	"slices"
 	"strconv"
 

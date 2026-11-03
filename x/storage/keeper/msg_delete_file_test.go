@@ -6,7 +6,7 @@ import (
 	"cosmossdk.io/collections"
 	"cosmossdk.io/math"
 
-	"atlas/x/storage/types"
+	"github.com/atlas-depin/atlas/x/storage/types"
 )
 
 func (suite *KeeperTestSuite) TestMsgDeleteFile_Success() {

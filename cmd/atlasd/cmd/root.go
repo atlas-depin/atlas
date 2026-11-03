@@ -17,7 +17,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/x/auth/types"
 	"github.com/spf13/cobra"
 
-	"atlas/app"
+	"github.com/atlas-depin/atlas/app"
 )
 
 // NewRootCmd creates a new root command for atlasd. It is called once in the main function.

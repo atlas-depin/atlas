@@ -7,8 +7,8 @@ import (
 	clienthelpers "cosmossdk.io/client/v2/helpers"
 	svrcmd "github.com/cosmos/cosmos-sdk/server/cmd"
 
-	"atlas/app"
-	"atlas/cmd/atlasd/cmd"
+	"github.com/atlas-depin/atlas/app"
+	"github.com/atlas-depin/atlas/cmd/atlasd/cmd"
 )
 
 func main() {

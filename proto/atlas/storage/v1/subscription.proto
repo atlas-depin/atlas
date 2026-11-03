@@ -4,7 +4,7 @@ package atlas.storage.v1;
 import "gogoproto/gogo.proto";
 import "google/protobuf/timestamp.proto";
 
-option go_package = "atlas/x/storage/types";
+option go_package = "github.com/atlas-depin/atlas/x/storage/types";
 
 // File defines the File message.
 message StorageSubscription {

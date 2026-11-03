@@ -7,7 +7,7 @@ import (
 
 	"cosmossdk.io/collections"
 
-	"atlas/x/storage/types"
+	"github.com/atlas-depin/atlas/x/storage/types"
 )
 
 func (suite *KeeperTestSuite) TestEndBlocker_WindowStart_ResetsCursor() {

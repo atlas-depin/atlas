@@ -1,8 +1,8 @@
 package keeper_test
 
 import (
-	"atlas/x/storage/keeper"
-	"atlas/x/storage/types"
+	"github.com/atlas-depin/atlas/x/storage/keeper"
+	"github.com/atlas-depin/atlas/x/storage/types"
 
 	"github.com/cosmos/cosmos-sdk/types/query"
 )

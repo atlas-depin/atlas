@@ -7,7 +7,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/x/auth/ante"
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 
-	"atlas/x/storage/keeper"
+	"github.com/atlas-depin/atlas/x/storage/keeper"
 )
 
 // BuildAnteHandler constructs the full ante handler decorator chain,

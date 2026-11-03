@@ -3,7 +3,7 @@ package atlas.filetree.v1;
 
 import "gogoproto/gogo.proto";
 
-option go_package = "atlas/x/filetree/types";
+option go_package = "github.com/atlas-depin/atlas/x/filetree/types";
 
 message TreeNode {
   string node_type = 1;

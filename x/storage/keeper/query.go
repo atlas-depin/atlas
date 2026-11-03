@@ -1,7 +1,7 @@
 package keeper
 
 import (
-	"atlas/x/storage/types"
+	"github.com/atlas-depin/atlas/x/storage/types"
 )
 
 var _ types.QueryServer = queryServer{}

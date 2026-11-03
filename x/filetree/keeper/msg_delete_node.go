@@ -3,7 +3,7 @@ package keeper
 import (
 	"context"
 
-	"atlas/x/filetree/types"
+	"github.com/atlas-depin/atlas/x/filetree/types"
 
 	errorsmod "cosmossdk.io/errors"
 )

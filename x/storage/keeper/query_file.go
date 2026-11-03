@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"atlas/x/storage/types"
+	"github.com/atlas-depin/atlas/x/storage/types"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"

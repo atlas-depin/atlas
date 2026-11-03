@@ -20,10 +20,10 @@ import (
 
 	modtestutil "github.com/cosmos/cosmos-sdk/types/module/testutil"
 
-	"atlas/testutils"
-	"atlas/x/storage/keeper"
-	module "atlas/x/storage/module"
-	"atlas/x/storage/types"
+	"github.com/atlas-depin/atlas/testutils"
+	"github.com/atlas-depin/atlas/x/storage/keeper"
+	module "github.com/atlas-depin/atlas/x/storage/module"
+	"github.com/atlas-depin/atlas/x/storage/types"
 )
 
 type KeeperTestSuite struct {

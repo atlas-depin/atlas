@@ -1,9 +1,9 @@
 package keeper
 
 import (
-	"atlas/x/storage/types"
 	"context"
 	"fmt"
+	"github.com/atlas-depin/atlas/x/storage/types"
 
 	"cosmossdk.io/collections"
 	errorsmod "cosmossdk.io/errors"

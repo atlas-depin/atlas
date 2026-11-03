@@ -1,7 +1,7 @@
 package keeper_test
 
 import (
-	"atlas/x/filetree/types"
+	"github.com/atlas-depin/atlas/x/filetree/types"
 )
 
 func (suite *KeeperTestSuite) TestGenesis() {

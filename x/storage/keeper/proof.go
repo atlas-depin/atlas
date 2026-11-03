@@ -1,9 +1,9 @@
 package keeper
 
 import (
-	"atlas/x/storage/types"
 	"context"
 	"encoding/hex"
+	"github.com/atlas-depin/atlas/x/storage/types"
 	"slices"
 
 	"cosmossdk.io/errors"

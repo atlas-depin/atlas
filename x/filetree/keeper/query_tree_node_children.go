@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"atlas/x/filetree/types"
+	"github.com/atlas-depin/atlas/x/filetree/types"
 
 	"cosmossdk.io/collections"
 	"google.golang.org/grpc/codes"

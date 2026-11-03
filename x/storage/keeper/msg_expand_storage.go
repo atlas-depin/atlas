@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"atlas/x/storage/types"
+	"github.com/atlas-depin/atlas/x/storage/types"
 
 	"cosmossdk.io/errors"
 	errorsmod "cosmossdk.io/errors"

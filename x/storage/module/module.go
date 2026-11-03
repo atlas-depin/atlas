@@ -13,8 +13,8 @@ import (
 	"github.com/cosmos/cosmos-sdk/types/module"
 	"github.com/grpc-ecosystem/grpc-gateway/runtime"
 
-	"atlas/x/storage/keeper"
-	"atlas/x/storage/types"
+	"github.com/atlas-depin/atlas/x/storage/keeper"
+	"github.com/atlas-depin/atlas/x/storage/types"
 )
 
 var (

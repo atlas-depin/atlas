@@ -27,7 +27,7 @@ import (
 	"github.com/spf13/cast"
 	"github.com/spf13/cobra"
 
-	"atlas/app"
+	"github.com/atlas-depin/atlas/app"
 )
 
 const valVotingPower int64 = 900000000000000

@@ -10,8 +10,8 @@ import (
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 
-	"atlas/x/storage/keeper"
-	"atlas/x/storage/types"
+	"github.com/atlas-depin/atlas/x/storage/keeper"
+	"github.com/atlas-depin/atlas/x/storage/types"
 )
 
 const DefaultMaxProveFilePerBlock = 100

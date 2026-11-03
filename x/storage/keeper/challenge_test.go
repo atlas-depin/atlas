@@ -1,7 +1,7 @@
 package keeper_test
 
 import (
-	"atlas/x/storage/types"
+	"github.com/atlas-depin/atlas/x/storage/types"
 )
 
 func (suite *KeeperTestSuite) TestSetGetChallenge() {

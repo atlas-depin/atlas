@@ -8,8 +8,8 @@ import (
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	simtypes "github.com/cosmos/cosmos-sdk/types/simulation"
 
-	"atlas/x/filetree/keeper"
-	"atlas/x/filetree/types"
+	"github.com/atlas-depin/atlas/x/filetree/keeper"
+	"github.com/atlas-depin/atlas/x/filetree/types"
 )
 
 func SimulateMsgPostNode(

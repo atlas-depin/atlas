@@ -9,8 +9,8 @@ import (
 	"github.com/cosmos/cosmos-sdk/codec"
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 
-	"atlas/x/storage/keeper"
-	"atlas/x/storage/types"
+	"github.com/atlas-depin/atlas/x/storage/keeper"
+	"github.com/atlas-depin/atlas/x/storage/types"
 )
 
 // IsOnePerModuleType implements the depinject.OnePerModuleType interface.

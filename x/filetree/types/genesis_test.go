@@ -3,7 +3,7 @@ package types_test
 import (
 	"testing"
 
-	"atlas/x/filetree/types"
+	"github.com/atlas-depin/atlas/x/filetree/types"
 
 	"github.com/stretchr/testify/require"
 )

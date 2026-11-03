@@ -45,10 +45,10 @@ import (
 	ibctransferkeeper "github.com/cosmos/ibc-go/v10/modules/apps/transfer/keeper"
 	ibckeeper "github.com/cosmos/ibc-go/v10/modules/core/keeper"
 
-	"atlas/docs"
-	filetreemodulekeeper "atlas/x/filetree/keeper"
-	storageante "atlas/x/storage/ante"
-	storagemodulekeeper "atlas/x/storage/keeper"
+	"github.com/atlas-depin/atlas/docs"
+	filetreemodulekeeper "github.com/atlas-depin/atlas/x/filetree/keeper"
+	storageante "github.com/atlas-depin/atlas/x/storage/ante"
+	storagemodulekeeper "github.com/atlas-depin/atlas/x/storage/keeper"
 )
 
 const (

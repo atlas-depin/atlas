@@ -9,7 +9,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/types/tx/signing"
 	"github.com/cosmos/cosmos-sdk/x/auth/tx"
 
-	storage "atlas/x/storage/module"
+	storage "github.com/atlas-depin/atlas/x/storage/module"
 )
 
 // MakeEncodingConfig creates encoding config for your specific blockchain

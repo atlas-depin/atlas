@@ -3,7 +3,7 @@ package keeper
 import (
 	"context"
 
-	"atlas/x/storage/types"
+	"github.com/atlas-depin/atlas/x/storage/types"
 
 	"cosmossdk.io/math"
 )

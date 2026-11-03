@@ -1,8 +1,8 @@
 package keeper_test
 
 import (
-	"atlas/x/storage/types"
 	"encoding/hex"
+	"github.com/atlas-depin/atlas/x/storage/types"
 	"strconv"
 )
 

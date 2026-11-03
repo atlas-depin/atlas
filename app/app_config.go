@@ -1,10 +1,10 @@
 package app
 
 import (
-	_ "atlas/x/filetree/module"
-	filetreemoduletypes "atlas/x/filetree/types"
-	_ "atlas/x/storage/module"
-	storagemoduletypes "atlas/x/storage/types"
+	_ "github.com/atlas-depin/atlas/x/filetree/module"
+	filetreemoduletypes "github.com/atlas-depin/atlas/x/filetree/types"
+	_ "github.com/atlas-depin/atlas/x/storage/module"
+	storagemoduletypes "github.com/atlas-depin/atlas/x/storage/types"
 	"time"
 
 	runtimev1alpha1 "cosmossdk.io/api/cosmos/app/runtime/v1alpha1"

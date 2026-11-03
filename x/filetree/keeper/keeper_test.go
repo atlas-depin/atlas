@@ -18,10 +18,10 @@ import (
 
 	modtestutil "github.com/cosmos/cosmos-sdk/types/module/testutil"
 
-	"atlas/testutils"
-	"atlas/x/filetree/keeper"
-	module "atlas/x/filetree/module"
-	"atlas/x/filetree/types"
+	"github.com/atlas-depin/atlas/testutils"
+	"github.com/atlas-depin/atlas/x/filetree/keeper"
+	module "github.com/atlas-depin/atlas/x/filetree/module"
+	"github.com/atlas-depin/atlas/x/filetree/types"
 )
 
 type KeeperTestSuite struct {

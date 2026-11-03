@@ -1,8 +1,8 @@
 package keeper_test
 
 import (
-	"atlas/x/filetree/keeper"
-	"atlas/x/filetree/types"
+	"github.com/atlas-depin/atlas/x/filetree/keeper"
+	"github.com/atlas-depin/atlas/x/filetree/types"
 )
 
 // seedTree builds the following structure for owner:

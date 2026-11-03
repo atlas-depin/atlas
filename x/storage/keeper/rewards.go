@@ -1,8 +1,8 @@
 package keeper
 
 import (
-	"atlas/x/storage/types"
 	"fmt"
+	"github.com/atlas-depin/atlas/x/storage/types"
 	"time"
 
 	"cosmossdk.io/math"

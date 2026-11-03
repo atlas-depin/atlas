@@ -1,7 +1,7 @@
 package keeper
 
 import (
-	"atlas/x/filetree/types"
+	"github.com/atlas-depin/atlas/x/filetree/types"
 )
 
 type msgServer struct {

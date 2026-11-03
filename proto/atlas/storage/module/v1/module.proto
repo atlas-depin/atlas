@@ -3,7 +3,7 @@ package atlas.storage.module.v1;
 
 import "cosmos/app/v1alpha1/module.proto";
 
-option go_package = "atlas/x/storage/types";
+option go_package = "github.com/atlas-depin/atlas/x/storage/types";
 
 // Module is the config object for the module.
 message Module {

@@ -7,8 +7,8 @@ import (
 	simtypes "github.com/cosmos/cosmos-sdk/types/simulation"
 	"github.com/cosmos/cosmos-sdk/x/simulation"
 
-	storagesimulation "atlas/x/storage/simulation"
-	"atlas/x/storage/types"
+	storagesimulation "github.com/atlas-depin/atlas/x/storage/simulation"
+	"github.com/atlas-depin/atlas/x/storage/types"
 )
 
 // GenerateGenesisState creates a randomized GenState of the module.
