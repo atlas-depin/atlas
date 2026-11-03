@@ -1,4 +1,4 @@
-module atlas
+module github.com/atlas-depin/atlas
 
 go 1.25.0
 
