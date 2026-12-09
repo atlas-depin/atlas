@@ -24,6 +24,9 @@ func (k msgServer) PostFile(goCtx context.Context, msg *types.MsgPostFile) (*typ
 	if _, err := k.addressCodec.StringToBytes(msg.Creator); err != nil {
 		return nil, errors.Wrap(err, "invalid authority address")
 	}
+	if msg.FileSize <= 0 {
+		return nil, errors.Wrap(sdkerrors.ErrInvalidRequest, "file size must be greater than zero")
+	}
 
 	if msg.Replicas == 0 {
 		msg.Replicas = 3

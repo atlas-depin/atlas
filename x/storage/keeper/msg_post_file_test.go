@@ -55,6 +55,17 @@ func (suite *KeeperTestSuite) TestPostFile_Success_DefaultReplicas() {
 	suite.Require().True(updatedSub.Credits.LT(initialCredits), "credits should be deducted from subscription")
 }
 
+func (suite *KeeperTestSuite) TestPostFile_RejectsNonPositiveSize() {
+	server, ctx := suite.setupMsgServer()
+	owner := suite.CreateTestAddress(0)
+	for _, size := range []int64{0, -1, -1_000_000_000} {
+		_, err := server.PostFile(ctx, &types.MsgPostFile{Creator: owner, Fid: "bad-size", FileSize: size})
+		suite.Require().ErrorContains(err, "file size must be greater than zero")
+	}
+	_, err := suite.keeper.GetFile(ctx, "bad-size")
+	suite.Require().ErrorIs(err, types.ErrFileNotFound)
+}
+
 func (suite *KeeperTestSuite) TestPostFile_Success_CustomReplicas() {
 	msgServer, ctx := suite.setupMsgServer()
 
