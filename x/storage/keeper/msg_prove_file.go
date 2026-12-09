@@ -47,9 +47,12 @@ func (k msgServer) ProveFile(goCtx context.Context, msg *types.MsgProveFile) (*t
 
 		/// --- Check subscription expiry before proceeding
 		sub, subErr := k.GetStorageSubscription(ctx, file.Creator, file.Subscription)
-		if subErr == nil && sub.End.Before(ctx.BlockTime()) {
+		if subErr != nil && !errors.IsOf(subErr, types.ErrSubscriptionNotFound) {
+			return nil, subErr
+		}
+		if subErr != nil || !sub.End.After(ctx.BlockTime()) {
 			if expireErr := k.ExpireFile(ctx, file); expireErr != nil {
-				ctx.Logger().Error("Failed to expire file", "fid", file.Fid, "err", expireErr)
+				return nil, expireErr
 			}
 			return &types.MsgProveFileResponse{}, nil
 		}
@@ -61,20 +64,24 @@ func (k msgServer) ProveFile(goCtx context.Context, msg *types.MsgProveFile) (*t
 			return nil, errors.Wrap(sdkerrors.ErrInvalidRequest, "this provider is already assigned to the file")
 		}
 
-		// deal with storage credits first to avoid having to compute proof on an invalid request
+		// determine which vacancy this proof will fill.
 		t_r0, err := k.LastRewardsTime.Get(ctx)
 		if err != nil {
 			return nil, err
 		}
-		t_0 := max(t_r0, file.Start)
-
+		if t_r0 == 0 {
+			t_r0 = ctx.BlockTime().Unix()
+		}
 		delta_r := ctx.BlockTime().Unix() - t_r0
-		delta_s := ctx.BlockTime().Unix() - t_0
-		if err := k.IncrementProviderSpaceUsed(ctx, msg.Creator, file.FileSize, delta_r, delta_s); err != nil {
+		delta_s, err := claimMissingReplica(&file, ctx.BlockTime().Unix())
+		if err != nil {
 			return nil, err
 		}
 
 		if err := k.AttemptAddProvider(ctx, file, msg.Creator, proofInput); err != nil {
+			return nil, err
+		}
+		if err := k.IncrementProviderSpaceUsed(ctx, msg.Creator, file.FileSize, delta_r, delta_s); err != nil {
 			return nil, err
 		}
 

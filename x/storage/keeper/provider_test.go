@@ -1,12 +1,6 @@
 package keeper_test
 
-import (
-	"cosmossdk.io/math"
-	sdk "github.com/cosmos/cosmos-sdk/types"
-	"github.com/golang/mock/gomock"
-
-	"github.com/atlas-depin/atlas/x/storage/types"
-)
+import "github.com/atlas-depin/atlas/x/storage/types"
 
 func (suite *KeeperTestSuite) TestSetNewProvider_Success() {
 	addr := suite.CreateTestAddress(0)
@@ -45,16 +39,6 @@ func (suite *KeeperTestSuite) TestIncrementProviderSpaceUsed() {
 		SpaceAvailable: 1000,
 		SpaceUsed:      100,
 	}))
-
-	// d_s = 0 means the POL distribution gets zero credits (empty coins send).
-	suite.Require().NoError(suite.keeper.StorageCreditPool.Set(suite.ctx, math.NewInt(1_000_000)))
-	suite.bankKeeper.EXPECT().
-		GetBalance(gomock.Any(), types.ModuleAddress, "uatl").
-		Return(sdk.NewCoin("uatl", math.NewInt(5_000_000)))
-	suite.bankKeeper.EXPECT().
-		SendCoinsFromModuleToModule(gomock.Any(), types.ModuleName, types.ProtocolOwnedLiquidityAccountName,
-			sdk.Coins{}).
-		Return(nil)
 
 	err := suite.keeper.IncrementProviderSpaceUsed(suite.ctx, addr, 50, 1, 0)
 	suite.Require().NoError(err)

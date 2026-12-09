@@ -9,7 +9,7 @@ import (
 	"github.com/atlas-depin/atlas/x/storage/types"
 )
 
-func (suite *KeeperTestSuite) TestExpireFile_Dead_Noop() {
+func (suite *KeeperTestSuite) TestExpireFile_Dead_RemovesWithoutDecrement() {
 	owner := suite.CreateTestAddress(0)
 	file := suite.createTestFile("dead-file", owner, 1024, 1, nil)
 
@@ -20,9 +20,9 @@ func (suite *KeeperTestSuite) TestExpireFile_Dead_Noop() {
 
 	suite.Require().NoError(suite.keeper.ExpireFile(suite.ctx, file))
 
-	// Dead files are left alone entirely.
+	// Dead files were already removed from the file count.
 	_, err := suite.keeper.GetFile(suite.ctx, file.Fid)
-	suite.Require().NoError(err)
+	suite.Require().ErrorIs(err, types.ErrFileNotFound)
 
 	count, err := suite.keeper.FileCount.Get(suite.ctx)
 	suite.Require().NoError(err)

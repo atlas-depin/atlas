@@ -2,6 +2,7 @@ package keeper
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -226,20 +227,19 @@ func (k Keeper) HandleMissedChallenges(ctx sdk.Context) {
 			// Missed proof - apply penalty
 			if k.handleMissedChallenge(ctx, challenge) {
 				missedCount++
+				ctx.Logger().Warn("Detected and penalized missed challenge",
+					"challenge_id", challenge.ChallengeId,
+					"provider", challenge.Provider,
+					"file_id", challenge.FileId,
+					"deadline", challenge.DeadlineHeight,
+					"current_height", currentHeight,
+				)
 			}
 
 			// Remove it
 			if err := k.RemoveChallenge(ctx, challenge.Provider, challenge.ChallengeId); err != nil {
 				ctx.Logger().Error("Failed to remove missed challenge", "id", challenge.ChallengeId, "err", err)
 			}
-
-			ctx.Logger().Warn("Detected and penalized missed challenge",
-				"challenge_id", challenge.ChallengeId,
-				"provider", challenge.Provider,
-				"file_id", challenge.FileId,
-				"deadline", challenge.DeadlineHeight,
-				"current_height", currentHeight,
-			)
 		}
 
 		iter.Next()
@@ -262,6 +262,17 @@ Slash provider rewards and remove the provider from the file.
 func (k Keeper) handleMissedChallenge(ctx sdk.Context, challenge types.StorageChallenge) bool {
 	file, err := k.GetFile(ctx, challenge.FileId)
 	if err != nil {
+		return false
+	}
+	sub, err := k.GetStorageSubscription(ctx, file.Creator, file.Subscription)
+	if err != nil && !errors.Is(err, types.ErrSubscriptionNotFound) {
+		ctx.Logger().Error("Failed to get subscription for missed challenge", "err", err)
+		return false
+	}
+	if err != nil || !sub.End.After(ctx.BlockTime()) {
+		if err := k.ExpireFile(ctx, file); err != nil {
+			ctx.Logger().Error("Failed to expire file for missed challenge", "err", err)
+		}
 		return false
 	}
 
@@ -289,6 +300,7 @@ func (k Keeper) handleMissedChallenge(ctx sdk.Context, challenge types.StorageCh
 					}
 				}
 				file.Providers = append(file.Providers[:i], file.Providers[i+1:]...)
+				file.MissingSince = append(file.MissingSince, ctx.BlockTime().Unix())
 
 				// Remove this provider's bytes from the per-subscription tracker.
 				subProvKey := collections.Join(file.Subscription, challenge.Provider)

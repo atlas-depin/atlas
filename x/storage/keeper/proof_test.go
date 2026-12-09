@@ -170,6 +170,7 @@ func (suite *KeeperTestSuite) TestAttemptChallenge_MissingFile() {
 
 func (suite *KeeperTestSuite) TestAttemptChallenge_BadProvider() {
 	owner := suite.CreateTestAddress(0)
+	suite.setupMissedSubscription(owner)
 	fileProvider := suite.CreateTestAddress(1)
 	attacker := suite.CreateTestAddress(2)
 
@@ -186,6 +187,7 @@ func (suite *KeeperTestSuite) TestAttemptChallenge_BadProvider() {
 
 func (suite *KeeperTestSuite) TestAttemptChallenge_InvalidProof() {
 	owner := suite.CreateTestAddress(0)
+	suite.setupMissedSubscription(owner)
 	provider := suite.CreateTestAddress(1)
 
 	file := suite.createTestFile("ch-invalid-proof", owner, 1024, 1, []string{provider})
@@ -205,6 +207,7 @@ func (suite *KeeperTestSuite) TestAttemptChallenge_InvalidProof() {
 
 func (suite *KeeperTestSuite) TestAttemptChallenge_Success() {
 	owner := suite.CreateTestAddress(0)
+	suite.setupMissedSubscription(owner)
 	provider := suite.CreateTestAddress(1)
 
 	chunks := testChunks()
@@ -228,6 +231,8 @@ func (suite *KeeperTestSuite) TestAttemptChallenge_Success() {
 	// Challenge consumed.
 	_, err = suite.keeper.GetChallenge(suite.ctx, provider, "ch-ok")
 	suite.Require().Error(err)
+	_, err = suite.keeper.GetFile(suite.ctx, file.Fid)
+	suite.Require().NoError(err)
 }
 
 func (suite *KeeperTestSuite) TestAttemptChallenge_ExpiredSubscription() {

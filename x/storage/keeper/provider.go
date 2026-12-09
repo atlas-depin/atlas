@@ -116,8 +116,10 @@ func (k Keeper) IncrementProviderSpaceUsed(ctx context.Context, address string, 
 	}
 
 	provider.CreditDelta += bytes * -d_r
-	if err = k.DistributeCreditReward(ctx, math.NewInt(bytes*d_s), types.ProtocolOwnedLiquidityAccountName); err != nil {
-		return err
+	if d_s > 0 {
+		if err = k.DistributeCreditReward(ctx, math.NewInt(bytes).MulRaw(d_s), types.ProtocolOwnedLiquidityAccountName); err != nil {
+			return err
+		}
 	}
 
 	return k.SetProvider(ctx, provider)

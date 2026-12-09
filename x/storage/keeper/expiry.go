@@ -21,15 +21,12 @@ func (k Keeper) ExpireFile(ctx context.Context, file types.File) error {
 	sdkCtx := sdk.UnwrapSDKContext(ctx)
 
 	if file.Status == "DEAD" {
-		return nil
+		return k.RemoveFile(ctx, file.Fid)
 	}
 
 	// Skip staged & dead files
 	if file.Status == "STAGED" {
-		if err := k.RemoveFile(ctx, file.Fid); err != nil {
-			return err
-		}
-		return nil
+		return k.RemoveFile(ctx, file.Fid)
 	}
 
 	// Get the last reward distribution time for CreditDelta calculation
