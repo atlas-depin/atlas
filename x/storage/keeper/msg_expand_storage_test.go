@@ -9,6 +9,63 @@ import (
 	"github.com/atlas-depin/atlas/x/storage/types"
 )
 
+func (suite *KeeperTestSuite) TestMsgExpandStorage_WholeGBValidation() {
+	server, ctx := suite.setupMsgServer()
+	owner := suite.CreateTestAddress(0)
+	addr, err := sdk.AccAddressFromBech32(owner)
+	suite.Require().NoError(err)
+	suite.createTestProvider(owner, 10_000_000_000_000)
+	tests := []struct {
+		name  string
+		days  int64
+		bytes int64
+		valid bool
+	}{
+		{"duration only", 1, 0, true},
+		{"size only", 0, 1_000_000_000, true},
+		{"both", 1, 2_000_000_000, true},
+		{"fractional GB", 1, 1_500_000_000, false},
+		{"less than GB", 0, 999_999_999, false},
+		{"negative days", -1, 0, false},
+		{"negative bytes", 0, -1, false},
+	}
+	for _, tt := range tests {
+		suite.Run(tt.name, func() {
+			subID, err := suite.keeper.SetNewStorageSubscription(ctx, owner, types.StorageSubscription{
+				End: ctx.BlockTime().Add(24 * time.Hour), SpaceAvailable: 3_000_000_000, Credits: math.ZeroInt(),
+			})
+			suite.Require().NoError(err)
+			if tt.valid {
+				gb := tt.bytes / 1_000_000_000
+				cost := suite.keeper.GetStorageCost(ctx, gb, 1).Add(suite.keeper.GetStorageCost(ctx, 1+gb, tt.days))
+				suite.helpers.Bank.MockSuccessfulPayment(suite.bankKeeper, addr, "uatl", cost, types.ModuleName)
+			}
+			_, err = server.ExpandStorage(ctx, &types.MsgExpandStorage{
+				Creator: owner, SubscriptionId: subID, Duration: tt.days, Bytes: tt.bytes,
+			})
+			if tt.valid {
+				suite.Require().NoError(err)
+			} else {
+				suite.Require().Error(err)
+			}
+		})
+	}
+}
+
+func (suite *KeeperTestSuite) TestExpandStorage_RejectsFractionalGB() {
+	server, ctx := suite.setupMsgServer()
+	owner := suite.CreateTestAddress(0)
+	subID, err := suite.keeper.SetNewStorageSubscription(ctx, owner, types.StorageSubscription{
+		End: ctx.BlockTime().Add(time.Hour), SpaceAvailable: 3_000_000_000, Credits: math.ZeroInt(),
+	})
+	suite.Require().NoError(err)
+	_, err = server.ExpandStorage(ctx, &types.MsgExpandStorage{Creator: owner, SubscriptionId: subID, Bytes: 1_500_000_000})
+	suite.Require().ErrorContains(err, "whole number of GB")
+	sub, err := suite.keeper.GetStorageSubscription(ctx, owner, subID)
+	suite.Require().NoError(err)
+	suite.Equal(int64(3_000_000_000), sub.SpaceAvailable)
+}
+
 func (suite *KeeperTestSuite) TestMsgExpandStorage_Success_ExtendDurationOnly() {
 	msgServer, ctx := suite.setupMsgServer()
 
@@ -17,8 +74,7 @@ func (suite *KeeperTestSuite) TestMsgExpandStorage_Success_ExtendDurationOnly() 
 	creatorAddr, err := sdk.AccAddressFromBech32(creator)
 	suite.Require().NoError(err)
 
-	// Mock account exists
-	suite.helpers.Account.MockAccountExists(suite.authKeeper, creatorAddr)
+	suite.createTestProvider(creator, 10_000_000_000_000_000)
 
 	// Create initial subscription (30 days, 1TB)
 	initialDuration := int64(30)
@@ -82,8 +138,7 @@ func (suite *KeeperTestSuite) TestMsgExpandStorage_Success_IncreaseSpaceOnly() {
 	creatorAddr, err := sdk.AccAddressFromBech32(creator)
 	suite.Require().NoError(err)
 
-	// Mock account exists
-	suite.helpers.Account.MockAccountExists(suite.authKeeper, creatorAddr)
+	suite.createTestProvider(creator, 10_000_000_000_000_000)
 
 	// Create initial subscription (30 days, 1TB)
 	initialDuration := int64(30)
@@ -144,8 +199,7 @@ func (suite *KeeperTestSuite) TestMsgExpandStorage_Success_ExtendBothDurationAnd
 	creatorAddr, err := sdk.AccAddressFromBech32(creator)
 	suite.Require().NoError(err)
 
-	// Mock account exists
-	suite.helpers.Account.MockAccountExists(suite.authKeeper, creatorAddr)
+	suite.createTestProvider(creator, 10_000_000_000_000_000)
 
 	// Create initial subscription (30 days, 1TB)
 	initialDuration := int64(30)
@@ -278,8 +332,7 @@ func (suite *KeeperTestSuite) TestMsgExpandStorage_Error_ZeroDurationBytes() {
 	creatorAddr, err := sdk.AccAddressFromBech32(creator)
 	suite.Require().NoError(err)
 
-	// Mock account exists
-	suite.helpers.Account.MockAccountExists(suite.authKeeper, creatorAddr)
+	suite.createTestProvider(creator, 10_000_000_000_000_000)
 
 	// Create a valid subscription first
 	initialDuration := int64(30)
@@ -330,8 +383,7 @@ func (suite *KeeperTestSuite) TestMsgExpandStorage_Error_InvalidDuration() {
 	creatorAddr, err := sdk.AccAddressFromBech32(creator)
 	suite.Require().NoError(err)
 
-	// Mock account exists
-	suite.helpers.Account.MockAccountExists(suite.authKeeper, creatorAddr)
+	suite.createTestProvider(creator, 10_000_000_000_000_000)
 
 	// Create a valid subscription first
 	initialDuration := int64(30)
@@ -367,8 +419,7 @@ func (suite *KeeperTestSuite) TestMsgExpandStorage_Error_InvalidBytes() {
 	creatorAddr, err := sdk.AccAddressFromBech32(creator)
 	suite.Require().NoError(err)
 
-	// Mock account exists
-	suite.helpers.Account.MockAccountExists(suite.authKeeper, creatorAddr)
+	suite.createTestProvider(creator, 10_000_000_000_000_000)
 
 	// Create a valid subscription first
 	initialDuration := int64(30)
@@ -404,8 +455,7 @@ func (suite *KeeperTestSuite) TestMsgExpandStorage_Error_InsufficientFunds() {
 	creatorAddr, err := sdk.AccAddressFromBech32(creator)
 	suite.Require().NoError(err)
 
-	// Mock account exists
-	suite.helpers.Account.MockAccountExists(suite.authKeeper, creatorAddr)
+	suite.createTestProvider(creator, 10_000_000_000_000_000)
 
 	// Create initial subscription
 	initialDuration := int64(30)
@@ -451,8 +501,7 @@ func (suite *KeeperTestSuite) TestMsgExpandStorage_Error_DifferentCreator() {
 	creatorAddr, err := sdk.AccAddressFromBech32(creator)
 	suite.Require().NoError(err)
 
-	// Mock account exists
-	suite.helpers.Account.MockAccountExists(suite.authKeeper, creatorAddr)
+	suite.createTestProvider(creator, 10_000_000_000_000_000)
 
 	// Create initial subscription for creator
 	initialDuration := int64(30)
