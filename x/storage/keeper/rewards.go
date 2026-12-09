@@ -43,6 +43,9 @@ func (k Keeper) RewardProviders(ctx sdk.Context) error {
 		credits := d_t.Mul(math.NewInt(provider.SpaceUsed)).Add(math.NewInt(provider.CreditDelta))
 		if credits.IsNegative() { // forward remaining negative credits to next proof round delta
 			provider.CreditDelta = credits.Int64()
+			if err := k.ProviderStore.Set(ctx, provider.Address, provider); err != nil {
+				ctx.Logger().Error("Failed to carry forward negative credits", "provider", provider.Address, "err", err)
+			}
 			return false
 		}
 

@@ -457,7 +457,7 @@ func (suite *KeeperTestSuite) TestHandleMissedChallenges_FirstMissDestabilizes()
 	}
 	suite.Require().NoError(suite.keeper.SetChallenge(suite.ctx, challenge))
 
-	suite.Require().NoError(suite.keeper.LastRewardsTime.Set(suite.ctx, 10))
+	suite.Require().NoError(suite.keeper.LastRewardsTime.Set(suite.ctx, suite.ctx.BlockTime().Unix()-10))
 
 	suite.keeper.HandleMissedChallenges(suite.ctx)
 
@@ -471,6 +471,10 @@ func (suite *KeeperTestSuite) TestHandleMissedChallenges_FirstMissDestabilizes()
 	suite.Contains(updatedFile.UnstableProviders, provider)
 	// Provider still in the file's provider list
 	suite.Contains(updatedFile.Providers, provider)
+	updatedProvider, err := suite.keeper.GetProvider(suite.ctx, provider)
+	suite.Require().NoError(err)
+	suite.Equal(file.FileSize, updatedProvider.SpaceUsed)
+	suite.Equal(-20*file.FileSize, updatedProvider.CreditDelta)
 }
 
 func (suite *KeeperTestSuite) TestHandleMissedChallenges_SecondMissRemovesProvider() {
@@ -509,7 +513,7 @@ func (suite *KeeperTestSuite) TestHandleMissedChallenges_SecondMissRemovesProvid
 	}
 	suite.Require().NoError(suite.keeper.SetChallenge(suite.ctx, challenge))
 
-	suite.Require().NoError(suite.keeper.LastRewardsTime.Set(suite.ctx, 20))
+	suite.Require().NoError(suite.keeper.LastRewardsTime.Set(suite.ctx, suite.ctx.BlockTime().Unix()-10))
 
 	suite.keeper.HandleMissedChallenges(suite.ctx)
 
@@ -522,13 +526,17 @@ func (suite *KeeperTestSuite) TestHandleMissedChallenges_SecondMissRemovesProvid
 	suite.Require().NoError(err)
 	suite.NotContains(updatedFile.Providers, provider)
 	suite.NotContains(updatedFile.UnstableProviders, provider)
+	updatedProvider, err := suite.keeper.GetProvider(suite.ctx, provider)
+	suite.Require().NoError(err)
+	suite.Equal(int64(0), updatedProvider.SpaceUsed)
+	suite.Equal(-10*file.FileSize, updatedProvider.CreditDelta)
 
 	// Verify: SubscriptionProviderBytes decremented
 	_, getErr := suite.keeper.SubscriptionProviderBytes.Get(suite.ctx, subProvKey)
 	suite.Require().Error(getErr, "entry should be removed")
 
-	// Verify: file still alive (has no other providers but wasn't the last)
-	suite.Equal("ACTIVE", updatedFile.Status)
+	// A missing replica can now be claimed by a replacement provider.
+	suite.Equal("STRAY", updatedFile.Status)
 }
 
 func (suite *KeeperTestSuite) TestHandleMissedChallenges_LastProviderRemoved_FileDeath() {

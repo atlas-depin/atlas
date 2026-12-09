@@ -75,7 +75,8 @@ func (suite *KeeperTestSuite) TestRewardProviders_NegativeDelta_CarriedForward()
 	suite.Require().NoError(suite.keeper.SetProvider(suite.ctx, types.Provider{
 		Address:     providerAddr,
 		Hostname:    "provider-1",
-		CreditDelta: -500,
+		SpaceUsed:   1,
+		CreditDelta: -5000,
 	}))
 
 	t1 := suite.ctx.BlockTime().Truncate(time.Second).Unix()
@@ -92,7 +93,7 @@ func (suite *KeeperTestSuite) TestRewardProviders_NegativeDelta_CarriedForward()
 	// Negative credits are not paid out; they persist for the next round.
 	provider, err := suite.keeper.GetProvider(suite.ctx, providerAddr)
 	suite.Require().NoError(err)
-	suite.Require().Equal(int64(-500), provider.CreditDelta)
+	suite.Require().Equal(int64(-1400), provider.CreditDelta)
 
 	pool, err := suite.keeper.StorageCreditPool.Get(suite.ctx)
 	suite.Require().NoError(err)

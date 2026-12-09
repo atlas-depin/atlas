@@ -3,9 +3,10 @@ package keeper
 import (
 	"encoding/binary"
 	"fmt"
-	"github.com/atlas-depin/atlas/x/storage/types"
 	"slices"
 	"strconv"
+
+	"github.com/atlas-depin/atlas/x/storage/types"
 
 	"cosmossdk.io/collections"
 	"github.com/cespare/xxhash"
@@ -268,14 +269,25 @@ func (k Keeper) handleMissedChallenge(ctx sdk.Context, challenge types.StorageCh
 	if err != nil {
 		return false
 	}
-	t_1 := ctx.BlockTime().Unix()
-	d_t := t_0 - t_1
-
-	k.DecrementProviderSpaceUsed(ctx, challenge.Provider, file.FileSize, d_t*2)
+	elapsed := min(int64(0), t_0-ctx.BlockTime().Unix())
 
 	for i, v := range file.Providers {
 		if v == challenge.Provider {
+			provider, providerErr := k.GetProvider(ctx, challenge.Provider)
+			if providerErr == nil {
+				provider.CreditDelta += file.FileSize * elapsed * 2
+				if err := k.SetProvider(ctx, provider); err != nil {
+					ctx.Logger().Error("Failed to apply missed proof penalty", "err", err)
+					return false
+				}
+			}
 			if slices.Contains(file.UnstableProviders, challenge.Provider) {
+				if providerErr == nil {
+					if err := k.DecrementProviderSpaceUsed(ctx, challenge.Provider, file.FileSize, -elapsed); err != nil {
+						ctx.Logger().Error("Failed to remove provider capacity", "err", err)
+						return false
+					}
+				}
 				file.Providers = append(file.Providers[:i], file.Providers[i+1:]...)
 
 				// Remove this provider's bytes from the per-subscription tracker.
@@ -293,6 +305,8 @@ func (k Keeper) handleMissedChallenge(ctx sdk.Context, challenge types.StorageCh
 				if len(file.Providers) == 0 {
 					file.Status = "DEAD"
 					k.DecrementFileCount(ctx)
+				} else if len(file.Providers) < int(file.Replicas) {
+					file.Status = "STRAY"
 				}
 				k.StabilizeProvider(ctx, challenge.Provider, file)
 			} else {
