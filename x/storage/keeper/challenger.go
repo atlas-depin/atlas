@@ -270,7 +270,7 @@ func (k Keeper) handleMissedChallenge(ctx sdk.Context, challenge types.StorageCh
 		return false
 	}
 	if err != nil || !sub.End.After(ctx.BlockTime()) {
-		if err := k.ExpireFile(ctx, file); err != nil {
+		if err := k.ExpireFile(ctx, file, &sub); err != nil {
 			ctx.Logger().Error("Failed to expire file for missed challenge", "err", err)
 		}
 		return false

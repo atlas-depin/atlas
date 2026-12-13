@@ -2,6 +2,7 @@ package keeper
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"cosmossdk.io/collections"
@@ -36,10 +37,13 @@ func (k msgServer) DeleteFile(goCtx context.Context, msg *types.MsgDeleteFile) (
 	}
 
 	/// --- Update subscription & provider storage used
-	_, err = k.UpdateStorageSubscriptionUsage(ctx, msg.Creator, file.Subscription, -file.FileSize, file.Replicas)
+	sub, err := k.UpdateStorageSubscriptionUsage(ctx, msg.Creator, file.Subscription, -file.FileSize, file.Replicas)
 	if err != nil {
-		if err == types.ErrSubscriptionExpired {
-			return nil, nil
+		if errors.Is(err, types.ErrSubscriptionExpired) || errors.Is(err, types.ErrSubscriptionNotFound) {
+			if err := k.ExpireFile(ctx, file, &sub); err != nil {
+				return nil, err
+			}
+			return &types.MsgDeleteFileResponse{}, nil
 		}
 		return nil, err
 	}

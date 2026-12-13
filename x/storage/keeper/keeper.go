@@ -39,6 +39,7 @@ type Keeper struct {
 	LastRewardsTime   collections.Item[int64]
 
 	SubscriptionStore        collections.Map[collections.Pair[string, string], types.StorageSubscription]
+	ExpiredSubscriptionEnds  collections.Map[string, int64]
 	DefaultSubscriptionIndex collections.Map[string, string]
 	//// [TBD]: I added this to enable having multiple subscriptions created for the same account in the same block, but idk if its the best way.
 	// Can't use block height or timestamp because then you would have a conflict of subscription IDs.
@@ -108,6 +109,10 @@ func NewKeeper(
 			sb, collections.NewPrefix(1), "subscriptions",
 			collections.PairKeyCodec(collections.StringKey, collections.StringKey),
 			codec.CollValue[types.StorageSubscription](cdc),
+		),
+		ExpiredSubscriptionEnds: collections.NewMap(
+			sb, collections.NewPrefix(91), "expired_subscription_ends",
+			collections.StringKey, collections.Int64Value,
 		),
 		DefaultSubscriptionIndex: collections.NewMap(
 			sb, collections.NewPrefix(2), "default_subscriptions",

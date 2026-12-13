@@ -228,7 +228,9 @@ func (suite *KeeperTestSuite) TestProveFile_StrayClaim_SubscriptionExpired() {
 	}
 	subId, _ := suite.keeper.SetNewStorageSubscription(suite.ctx, creator, sub)
 
-	_ = suite.createTestFileWithSub("expired-claim-file", creator, subId, 1024*1024, 3, []string{})
+	file := suite.createTestFileWithSub("expired-claim-file", creator, subId, 1024*1024, 3, []string{})
+	file.Start = end.Unix()
+	suite.Require().NoError(suite.keeper.SetFile(ctx, file))
 
 	msg := &types.MsgProveFile{
 		Creator: provider,
@@ -257,6 +259,8 @@ func (suite *KeeperTestSuite) TestProveFile_Challenge_ExpiredSubscription() {
 	subId, _ := suite.keeper.SetNewStorageSubscription(suite.ctx, creator, sub)
 
 	file := suite.createTestFileWithSub("challenge-expired-file", creator, subId, 1024*1024, 3, []string{provider})
+	file.Start = end.Unix()
+	suite.Require().NoError(suite.keeper.SetFile(ctx, file))
 
 	// Create a challenge
 	challenge := types.StorageChallenge{

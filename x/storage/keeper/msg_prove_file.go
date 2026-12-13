@@ -51,7 +51,7 @@ func (k msgServer) ProveFile(goCtx context.Context, msg *types.MsgProveFile) (*t
 			return nil, subErr
 		}
 		if subErr != nil || !sub.End.After(ctx.BlockTime()) {
-			if expireErr := k.ExpireFile(ctx, file); expireErr != nil {
+			if expireErr := k.ExpireFile(ctx, file, &sub); expireErr != nil {
 				return nil, expireErr
 			}
 			return &types.MsgProveFileResponse{}, nil

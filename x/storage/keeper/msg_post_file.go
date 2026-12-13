@@ -46,11 +46,11 @@ func (k msgServer) PostFile(goCtx context.Context, msg *types.MsgPostFile) (*typ
 	}
 
 	/// --- Update subscription
-	subscriptionId, err := k.UpdateStorageSubscriptionUsage(ctx, msg.Creator, msg.Subscription, msg.FileSize, msg.Replicas)
+	subscription, err := k.UpdateStorageSubscriptionUsage(ctx, msg.Creator, msg.Subscription, msg.FileSize, msg.Replicas)
 	if err != nil {
-		return nil, errors.Wrapf(err, "Subscription: %s", subscriptionId)
+		return nil, errors.Wrapf(err, "Subscription: %s", subscription.Id)
 	} else {
-		file.Subscription = subscriptionId
+		file.Subscription = subscription.Id
 	}
 
 	/// --- Commit file

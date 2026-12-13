@@ -2,8 +2,10 @@ package keeper
 
 import (
 	"context"
+	"errors"
 
 	"cosmossdk.io/collections"
+	errorsmod "cosmossdk.io/errors"
 
 	"github.com/atlas-depin/atlas/x/storage/types"
 
@@ -14,19 +16,61 @@ import (
 //
 // It compensates providers for the time between the last reward distribution
 // and the subscription expiry, then cleans up the file record.
+// A subscription with zero space is treated as already removed.
 //
 // Called automatically from ProveFile and AttemptChallenge when
 // subscription.End < blockTime.
-func (k Keeper) ExpireFile(ctx context.Context, file types.File) error {
-	sdkCtx := sdk.UnwrapSDKContext(ctx)
+func (k Keeper) ExpireFile(ctx context.Context, file types.File, sub *types.StorageSubscription) error {
+	sdkCtx, commit := sdk.UnwrapSDKContext(ctx).CacheContext()
+	ctx = sdkCtx
 
-	if file.Status == "DEAD" {
-		return k.RemoveFile(ctx, file.Fid)
+	var end int64
+	settle := false
+	if sub != nil && sub.SpaceAvailable != 0 {
+		end = sub.End.Unix()
+		settle = !sub.End.After(sdkCtx.BlockTime())
+	} else {
+		var err error
+		end, err = k.ExpiredSubscriptionEnds.Get(ctx, file.Subscription)
+		if err == nil {
+			settle = true
+		} else if !errors.Is(err, collections.ErrNotFound) {
+			return err
+		}
 	}
 
-	// Skip staged & dead files
-	if file.Status == "STAGED" {
-		return k.RemoveFile(ctx, file.Fid)
+	if settle {
+		// Vacancies starting after the subscription ended have no payable time.
+		accounted := file
+		accounted.Start = min(accounted.Start, end)
+		accounted.MissingSince = append([]int64(nil), file.MissingSince...)
+		for i, start := range accounted.MissingSince {
+			accounted.MissingSince[i] = min(start, end)
+		}
+		credits, err := missingReplicaCredits(accounted, end)
+		if err != nil {
+			return err
+		}
+		if credits.IsPositive() {
+			pool, err := k.StorageCreditPool.Get(ctx)
+			if err != nil {
+				return err
+			}
+			if credits.GT(pool) {
+				return errorsmod.Wrapf(types.ErrRewardPoolEmpty, "missing replica credits %s exceed pool credits %s", credits, pool)
+			}
+			if err := k.DistributeCreditReward(ctx, credits, types.ProtocolOwnedLiquidityAccountName); err != nil {
+				return err
+			}
+		}
+	}
+
+	if file.Status == "DEAD" || file.Status == "STAGED" {
+		if err := k.RemoveFile(ctx, file.Fid); err != nil {
+			return err
+		}
+		commit()
+		return nil
 	}
 
 	// Get the last reward distribution time for CreditDelta calculation
@@ -38,8 +82,7 @@ func (k Keeper) ExpireFile(ctx context.Context, file types.File) error {
 	// Compute the time delta: the period from the last reward to the subscription expiry.
 	// All files under the same subscription use the same reference point (subscription.End)
 	// regardless of which block the batch processor happens to reach them in.
-	sub, err := k.GetStorageSubscription(ctx, file.Creator, file.Subscription)
-	if err == nil {
+	if sub != nil && sub.SpaceAvailable != 0 {
 		// Subscription still exists.. somehow
 		delta := sub.End.Unix() - lastRewardsTime
 		if delta < 0 {
@@ -87,6 +130,7 @@ func (k Keeper) ExpireFile(ctx context.Context, file types.File) error {
 		),
 	)
 
+	commit()
 	return nil
 }
 

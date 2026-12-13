@@ -71,7 +71,7 @@ func (k Keeper) AttemptChallenge(ctx sdk.Context, provider string, proofInput ty
 		return subErr
 	}
 	if subErr != nil || !sub.End.After(ctx.BlockTime()) {
-		if expireErr := k.ExpireFile(ctx, file); expireErr != nil {
+		if expireErr := k.ExpireFile(ctx, file, &sub); expireErr != nil {
 			return expireErr
 		}
 		_ = k.RemoveChallenge(ctx, provider, proofInput.ChallengeId)

@@ -76,6 +76,44 @@ func (suite *KeeperTestSuite) TestMsgDeleteFile_SettlesStagedReplicas() {
 	suite.True(pool.Equal(math.NewInt(94_000)))
 }
 
+func (suite *KeeperTestSuite) TestMsgDeleteFile_ExpiredSubscription() {
+	server, ctx := suite.setupMsgServer()
+	now := ctx.BlockTime().Unix()
+	owner := suite.CreateTestAddress(0)
+	subID, err := suite.keeper.SetNewStorageSubscription(ctx, owner, types.StorageSubscription{
+		End: ctx.BlockTime().Add(-10 * time.Second), SpaceAvailable: 1000, Credits: math.ZeroInt(),
+	})
+	suite.Require().NoError(err)
+	file := types.File{Fid: "expired-delete", Creator: owner, Subscription: subID,
+		Status: "STAGED", Start: now - 30, FileSize: 100, Replicas: 2}
+	suite.Require().NoError(suite.keeper.SetNewFile(ctx, file))
+	suite.Require().NoError(suite.keeper.StorageCreditPool.Set(ctx, math.NewInt(100_000)))
+	suite.bankKeeper.EXPECT().GetBalance(gomock.Any(), types.ModuleAddress, "uatl").
+		Return(sdk.NewInt64Coin("uatl", 100_000))
+	suite.bankKeeper.EXPECT().SendCoinsFromModuleToModule(gomock.Any(), types.ModuleName,
+		types.ProtocolOwnedLiquidityAccountName, sdk.NewCoins(sdk.NewInt64Coin("uatl", 4_000))).Return(nil)
+	_, err = server.DeleteFile(ctx, &types.MsgDeleteFile{Creator: owner, FileId: file.Fid})
+	suite.Require().NoError(err)
+	_, err = suite.keeper.GetFile(ctx, file.Fid)
+	suite.Require().ErrorIs(err, types.ErrFileNotFound)
+	suite.Require().NoError(suite.keeper.ExpireSubscriptions(ctx))
+	end, err := suite.keeper.ExpiredSubscriptionEnds.Get(ctx, subID)
+	suite.Require().NoError(err)
+	suite.Equal(now-10, end)
+}
+
+func (suite *KeeperTestSuite) TestMsgDeleteFile_MissingExpiryRecord() {
+	server, ctx := suite.setupMsgServer()
+	owner := suite.CreateTestAddress(0)
+	file := types.File{Fid: "old-expired-delete", Creator: owner, Subscription: "old-sub",
+		Status: "STAGED", Start: ctx.BlockTime().Unix() - 30, FileSize: 100, Replicas: 2}
+	suite.Require().NoError(suite.keeper.SetNewFile(ctx, file))
+	_, err := server.DeleteFile(ctx, &types.MsgDeleteFile{Creator: owner, FileId: file.Fid})
+	suite.Require().NoError(err)
+	_, err = suite.keeper.GetFile(ctx, file.Fid)
+	suite.Require().ErrorIs(err, types.ErrFileNotFound)
+}
+
 func (suite *KeeperTestSuite) TestMsgDeleteFile_POLFailureRollsBack() {
 	server, ctx := suite.setupMsgServer()
 	now := ctx.BlockTime().Unix()
@@ -238,18 +276,18 @@ func (suite *KeeperTestSuite) TestMsgDeleteFile_SubscriptionExpired() {
 	suite.Require().NoError(err)
 
 	file := suite.createTestFileWithSub("expired-sub-file", creator, subId, 1024*1024, 3, []string{})
+	file.Start = end.Unix()
+	suite.Require().NoError(suite.keeper.SetFile(ctx, file))
 
 	msg := &types.MsgDeleteFile{
 		Creator: creator,
 		FileId:  file.Fid,
 	}
 	_, err = msgServer.DeleteFile(ctx, msg)
-	suite.Require().NoError(err) // expired sub returns nil, nil (silent no-op)
+	suite.Require().NoError(err)
 
-	// File is NOT removed by DeleteFile when subscription is expired —
-	// it's handled lazily by ExpireFile on next prove/challenge.
 	_, err = suite.keeper.GetFile(suite.ctx, file.Fid)
-	suite.Require().NoError(err, "file should still exist (expired sub cleanup is lazy)")
+	suite.Require().ErrorIs(err, types.ErrFileNotFound)
 }
 
 func (suite *KeeperTestSuite) TestMsgDeleteFile_StagedFile() {
