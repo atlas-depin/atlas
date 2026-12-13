@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/atlas-depin/atlas/x/storage/types"
 
+	errorsmod "cosmossdk.io/errors"
 	"cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 )
@@ -12,7 +13,6 @@ import (
 Helper function for credit reward distribution from the module to a given receiver.
 */
 func (k Keeper) DistributeCreditReward(ctx context.Context, credits math.Int, receiver string) error {
-	tpool := k.bankKeeper.GetBalance(ctx, types.ModuleAddress, "uatl")
 	cpool, err := k.StorageCreditPool.Get(ctx)
 	if err != nil {
 		return err
@@ -20,6 +20,10 @@ func (k Keeper) DistributeCreditReward(ctx context.Context, credits math.Int, re
 	if cpool.LTE(math.ZeroInt()) {
 		return types.ErrRewardPoolEmpty
 	}
+	if credits.GT(cpool) {
+		return errorsmod.Wrapf(types.ErrRewardPoolEmpty, "reward credits %s exceed pool credits %s", credits, cpool)
+	}
+	tpool := k.bankKeeper.GetBalance(ctx, types.ModuleAddress, "uatl")
 	tokens := sdk.NewCoin(
 		tpool.Denom,
 		tpool.Amount.Mul(credits).Quo(cpool),

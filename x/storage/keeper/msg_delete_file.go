@@ -55,14 +55,6 @@ func (k msgServer) DeleteFile(goCtx context.Context, msg *types.MsgDeleteFile) (
 		return nil, err
 	}
 	if missingCredits.IsPositive() {
-		pool, err := k.StorageCreditPool.Get(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if missingCredits.GT(pool) {
-			return nil, errorsmod.Wrapf(types.ErrRewardPoolEmpty,
-				"missing replica credits %s exceed pool credits %s", missingCredits, pool)
-		}
 		if err := k.DistributeCreditReward(ctx, missingCredits, types.ProtocolOwnedLiquidityAccountName); err != nil {
 			return nil, err
 		}

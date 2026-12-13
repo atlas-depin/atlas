@@ -59,12 +59,18 @@ func (suite *KeeperTestSuite) TestDistributeCreditReward_ToAccount() {
 
 func (suite *KeeperTestSuite) TestDistributeCreditReward_EmptyPool() {
 	// Genesis leaves the pool at zero
-	suite.bankKeeper.EXPECT().
-		GetBalance(gomock.Any(), types.ModuleAddress, "uatl").
-		Return(sdk.NewCoin("uatl", math.NewInt(5_000_000)))
-
 	err := suite.keeper.DistributeCreditReward(suite.ctx, math.NewInt(100), types.ProtocolOwnedLiquidityAccountName)
 	suite.Require().ErrorIs(err, types.ErrRewardPoolEmpty)
+}
+
+func (suite *KeeperTestSuite) TestDistributeCreditReward_ExceedsPool() {
+	suite.Require().NoError(suite.keeper.StorageCreditPool.Set(suite.ctx, math.NewInt(1000)))
+	// With 1 uatl in the pool, rounding would otherwise allow this transfer.
+	err := suite.keeper.DistributeCreditReward(suite.ctx, math.NewInt(1001), types.ProtocolOwnedLiquidityAccountName)
+	suite.Require().ErrorIs(err, types.ErrRewardPoolEmpty)
+	pool, err := suite.keeper.StorageCreditPool.Get(suite.ctx)
+	suite.Require().NoError(err)
+	suite.Equal(math.NewInt(1000), pool)
 }
 
 func (suite *KeeperTestSuite) TestDistributeCreditReward_ZeroCredits() {

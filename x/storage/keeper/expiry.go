@@ -5,7 +5,6 @@ import (
 	"errors"
 
 	"cosmossdk.io/collections"
-	errorsmod "cosmossdk.io/errors"
 
 	"github.com/atlas-depin/atlas/x/storage/types"
 
@@ -52,13 +51,6 @@ func (k Keeper) ExpireFile(ctx context.Context, file types.File, sub *types.Stor
 			return err
 		}
 		if credits.IsPositive() {
-			pool, err := k.StorageCreditPool.Get(ctx)
-			if err != nil {
-				return err
-			}
-			if credits.GT(pool) {
-				return errorsmod.Wrapf(types.ErrRewardPoolEmpty, "missing replica credits %s exceed pool credits %s", credits, pool)
-			}
 			if err := k.DistributeCreditReward(ctx, credits, types.ProtocolOwnedLiquidityAccountName); err != nil {
 				return err
 			}

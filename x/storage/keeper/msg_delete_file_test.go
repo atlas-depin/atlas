@@ -161,7 +161,7 @@ func (suite *KeeperTestSuite) TestMsgDeleteFile_InsufficientCreditsRollsBack() {
 	txCtx, _ := ctx.CacheContext()
 	_, err = server.DeleteFile(txCtx, &types.MsgDeleteFile{Creator: owner, FileId: file.Fid})
 	suite.Require().ErrorIs(err, types.ErrRewardPoolEmpty)
-	suite.Require().ErrorContains(err, "missing replica credits 6000 exceed pool credits 500")
+	suite.Require().ErrorContains(err, "reward credits 6000 exceed pool credits 500")
 	_, err = suite.keeper.GetFile(ctx, file.Fid)
 	suite.Require().NoError(err)
 	sub, err := suite.keeper.GetStorageSubscription(ctx, owner, subID)
