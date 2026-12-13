@@ -2,6 +2,7 @@ package keeper
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/atlas-depin/atlas/x/storage/types"
 
@@ -18,12 +19,15 @@ Set a new provider record keyed by the provider address.
 This method ensures no provider exists with the same address.
 */
 func (k Keeper) SetNewProvider(ctx context.Context, provider types.Provider) error {
-	exists, err := k.ProviderStore.Has(ctx, provider.Address)
-	if err != nil {
-		return err
-	}
-	if exists {
+	existing, err := k.ProviderStore.Get(ctx, provider.Address)
+	if err == nil {
+		if existing.CreatedAt < 0 {
+			return types.ErrProviderAddressRetired
+		}
 		return types.ErrProviderAlreadyExists
+	}
+	if !errors.Is(err, collections.ErrNotFound) {
+		return err
 	}
 
 	return k.SetProvider(ctx, provider)
@@ -43,6 +47,9 @@ func (k Keeper) GetProvider(ctx context.Context, address string) (provider types
 	provider, err = k.ProviderStore.Get(ctx, address)
 	if errorsmod.IsOf(err, collections.ErrNotFound) {
 		err = types.ErrProviderNotFound
+	}
+	if err == nil && provider.CreatedAt < 0 {
+		return types.Provider{}, types.ErrProviderNotFound
 	}
 	return
 }
@@ -64,6 +71,9 @@ func (k Keeper) GetAllProviders(ctx context.Context) ([]*types.Provider, error) 
 		if err != nil {
 			return values, err
 		}
+		if provider.CreatedAt < 0 {
+			continue
+		}
 		values = append(values, &provider)
 	}
 	return values, nil
@@ -84,6 +94,9 @@ func (k Keeper) IterateAllProviders(ctx context.Context, fn func(key string, pro
 		if err != nil {
 			return err
 		}
+		if kv.Value.CreatedAt < 0 {
+			continue
+		}
 		if fn(kv.Key, kv.Value) {
 			break
 		}
@@ -98,7 +111,8 @@ func (k Keeper) IterateAllProviders(ctx context.Context, fn func(key string, pro
 Remove a provider record by address.
 */
 func (k Keeper) RemoveProvider(ctx context.Context, address string) error {
-	return k.ProviderStore.Remove(ctx, address)
+	// A negative creation height marks an address that can never be reused.
+	return k.ProviderStore.Set(ctx, address, types.Provider{Address: address, CreatedAt: -1})
 }
 
 /*
