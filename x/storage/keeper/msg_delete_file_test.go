@@ -1,13 +1,138 @@
 package keeper_test
 
 import (
+	"errors"
 	"time"
 
 	"cosmossdk.io/collections"
 	"cosmossdk.io/math"
+	sdk "github.com/cosmos/cosmos-sdk/types"
+	"github.com/golang/mock/gomock"
 
 	"github.com/atlas-depin/atlas/x/storage/types"
 )
+
+func (suite *KeeperTestSuite) TestMsgDeleteFile_SettlesMissingReplicas() {
+	server, ctx := suite.setupMsgServer()
+	now := ctx.BlockTime().Unix()
+	owner, provider := suite.CreateTestAddress(0), suite.CreateTestAddress(1)
+	subID, err := suite.keeper.SetNewStorageSubscription(ctx, owner, types.StorageSubscription{
+		End: ctx.BlockTime().Add(time.Hour), SpaceAvailable: 1000,
+		SpaceUsed: 400, ReplicaSpaceUsed: 300, Credits: math.ZeroInt(),
+	})
+	suite.Require().NoError(err)
+	suite.Require().NoError(suite.keeper.SetProvider(ctx, types.Provider{Address: provider, SpaceUsed: 100}))
+	suite.Require().NoError(suite.keeper.SubscriptionProviderBytes.Set(ctx, collections.Join(subID, provider), 100))
+	suite.Require().NoError(suite.keeper.LastRewardsTime.Set(ctx, now-10))
+	suite.Require().NoError(suite.keeper.StorageCreditPool.Set(ctx, math.NewInt(100_000)))
+	file := types.File{Fid: "stray-delete", Creator: owner, Subscription: subID, Status: "STRAY",
+		Start: now - 100, FileSize: 100, Replicas: 4, Providers: []string{provider},
+		MissingSince: []int64{now - 40, now - 10}}
+	suite.Require().NoError(suite.keeper.SetNewFile(ctx, file))
+	suite.Require().NoError(suite.keeper.IncrementFileCount(ctx))
+	// One never-filled slot and two later vacancies: 100 * (100+40+10).
+	suite.bankKeeper.EXPECT().GetBalance(gomock.Any(), types.ModuleAddress, "uatl").
+		Return(sdk.NewInt64Coin("uatl", 200_000))
+	suite.bankKeeper.EXPECT().SendCoinsFromModuleToModule(gomock.Any(), types.ModuleName,
+		types.ProtocolOwnedLiquidityAccountName, sdk.NewCoins(sdk.NewInt64Coin("uatl", 30_000))).Return(nil)
+	_, err = server.DeleteFile(ctx, &types.MsgDeleteFile{Creator: owner, FileId: file.Fid})
+	suite.Require().NoError(err)
+	pool, err := suite.keeper.StorageCreditPool.Get(ctx)
+	suite.Require().NoError(err)
+	suite.True(pool.Equal(math.NewInt(85_000)))
+	sub, err := suite.keeper.GetStorageSubscription(ctx, owner, subID)
+	suite.Require().NoError(err)
+	suite.Zero(sub.SpaceUsed)
+	suite.True(sub.Credits.Equal(math.NewInt(400 * 3600)))
+	updated, err := suite.keeper.GetProvider(ctx, provider)
+	suite.Require().NoError(err)
+	suite.Zero(updated.SpaceUsed)
+	suite.Equal(int64(1_000), updated.CreditDelta)
+	_, err = suite.keeper.GetFile(ctx, file.Fid)
+	suite.Require().ErrorIs(err, types.ErrFileNotFound)
+}
+
+func (suite *KeeperTestSuite) TestMsgDeleteFile_SettlesStagedReplicas() {
+	server, ctx := suite.setupMsgServer()
+	now := ctx.BlockTime().Unix()
+	owner := suite.CreateTestAddress(0)
+	subID, err := suite.keeper.SetNewStorageSubscription(ctx, owner, types.StorageSubscription{
+		End: ctx.BlockTime().Add(time.Hour), SpaceAvailable: 1000,
+		SpaceUsed: 200, ReplicaSpaceUsed: 100, Credits: math.ZeroInt(),
+	})
+	suite.Require().NoError(err)
+	suite.Require().NoError(suite.keeper.StorageCreditPool.Set(ctx, math.NewInt(100_000)))
+	file := types.File{Fid: "staged-delete", Creator: owner, Subscription: subID, Status: "STAGED",
+		Start: now - 30, FileSize: 100, Replicas: 2}
+	suite.Require().NoError(suite.keeper.SetNewFile(ctx, file))
+	suite.bankKeeper.EXPECT().GetBalance(gomock.Any(), types.ModuleAddress, "uatl").
+		Return(sdk.NewInt64Coin("uatl", 100_000))
+	suite.bankKeeper.EXPECT().SendCoinsFromModuleToModule(gomock.Any(), types.ModuleName,
+		types.ProtocolOwnedLiquidityAccountName, sdk.NewCoins(sdk.NewInt64Coin("uatl", 6_000))).Return(nil)
+	_, err = server.DeleteFile(ctx, &types.MsgDeleteFile{Creator: owner, FileId: file.Fid})
+	suite.Require().NoError(err)
+	pool, err := suite.keeper.StorageCreditPool.Get(ctx)
+	suite.Require().NoError(err)
+	suite.True(pool.Equal(math.NewInt(94_000)))
+}
+
+func (suite *KeeperTestSuite) TestMsgDeleteFile_POLFailureRollsBack() {
+	server, ctx := suite.setupMsgServer()
+	now := ctx.BlockTime().Unix()
+	owner := suite.CreateTestAddress(0)
+	subID, err := suite.keeper.SetNewStorageSubscription(ctx, owner, types.StorageSubscription{
+		End: ctx.BlockTime().Add(time.Hour), SpaceAvailable: 1000,
+		SpaceUsed: 200, ReplicaSpaceUsed: 100, Credits: math.ZeroInt(),
+	})
+	suite.Require().NoError(err)
+	suite.Require().NoError(suite.keeper.StorageCreditPool.Set(ctx, math.NewInt(100_000)))
+	file := types.File{Fid: "pol-failure", Creator: owner, Subscription: subID, Status: "STAGED",
+		Start: now - 30, FileSize: 100, Replicas: 2}
+	suite.Require().NoError(suite.keeper.SetNewFile(ctx, file))
+	suite.bankKeeper.EXPECT().GetBalance(gomock.Any(), types.ModuleAddress, "uatl").
+		Return(sdk.NewInt64Coin("uatl", 100_000))
+	suite.bankKeeper.EXPECT().SendCoinsFromModuleToModule(gomock.Any(), types.ModuleName,
+		types.ProtocolOwnedLiquidityAccountName, sdk.NewCoins(sdk.NewInt64Coin("uatl", 6_000))).Return(errors.New("POL transfer failed"))
+	// Cosmos executes messages in a cached context and discards it on error.
+	txCtx, _ := ctx.CacheContext()
+	_, err = server.DeleteFile(txCtx, &types.MsgDeleteFile{Creator: owner, FileId: file.Fid})
+	suite.Require().ErrorContains(err, "POL transfer failed")
+	_, err = suite.keeper.GetFile(ctx, file.Fid)
+	suite.Require().NoError(err)
+	sub, err := suite.keeper.GetStorageSubscription(ctx, owner, subID)
+	suite.Require().NoError(err)
+	suite.Equal(int64(200), sub.SpaceUsed)
+	pool, err := suite.keeper.StorageCreditPool.Get(ctx)
+	suite.Require().NoError(err)
+	suite.True(pool.Equal(math.NewInt(100_000)))
+}
+
+func (suite *KeeperTestSuite) TestMsgDeleteFile_InsufficientCreditsRollsBack() {
+	server, ctx := suite.setupMsgServer()
+	now := ctx.BlockTime().Unix()
+	owner := suite.CreateTestAddress(0)
+	subID, err := suite.keeper.SetNewStorageSubscription(ctx, owner, types.StorageSubscription{
+		End: ctx.BlockTime().Add(time.Hour), SpaceAvailable: 1000,
+		SpaceUsed: 200, ReplicaSpaceUsed: 100, Credits: math.ZeroInt(),
+	})
+	suite.Require().NoError(err)
+	suite.Require().NoError(suite.keeper.StorageCreditPool.Set(ctx, math.NewInt(500)))
+	file := types.File{Fid: "insufficient-pool", Creator: owner, Subscription: subID, Status: "STAGED",
+		Start: now - 30, FileSize: 100, Replicas: 2}
+	suite.Require().NoError(suite.keeper.SetNewFile(ctx, file))
+	txCtx, _ := ctx.CacheContext()
+	_, err = server.DeleteFile(txCtx, &types.MsgDeleteFile{Creator: owner, FileId: file.Fid})
+	suite.Require().ErrorIs(err, types.ErrRewardPoolEmpty)
+	suite.Require().ErrorContains(err, "missing replica credits 6000 exceed pool credits 500")
+	_, err = suite.keeper.GetFile(ctx, file.Fid)
+	suite.Require().NoError(err)
+	sub, err := suite.keeper.GetStorageSubscription(ctx, owner, subID)
+	suite.Require().NoError(err)
+	suite.Equal(int64(200), sub.SpaceUsed)
+	pool, err := suite.keeper.StorageCreditPool.Get(ctx)
+	suite.Require().NoError(err)
+	suite.True(pool.Equal(math.NewInt(500)))
+}
 
 func (suite *KeeperTestSuite) TestMsgDeleteFile_Success() {
 	msgServer, ctx := suite.setupMsgServer()
@@ -31,7 +156,7 @@ func (suite *KeeperTestSuite) TestMsgDeleteFile_Success() {
 	suite.createTestProvider(provider, 1_000_000_000)
 
 	// Create a file with subscription set
-	file := suite.createTestFileWithSub("delete-test-file", creator, subId, 1024*1024, 3, []string{provider})
+	file := suite.createTestFileWithSub("delete-test-file", creator, subId, 1024*1024, 1, []string{provider})
 
 	// Track subscription provider bytes
 	subProvKey := collections.Join(subId, provider)
@@ -155,6 +280,7 @@ func (suite *KeeperTestSuite) TestMsgDeleteFile_StagedFile() {
 		Status:       "STAGED",
 		FileSize:     1024 * 1024,
 		Replicas:     3,
+		Start:        ctx.BlockTime().Unix(),
 	}
 	suite.Require().NoError(suite.keeper.SetNewFile(suite.ctx, file))
 	suite.Require().NoError(suite.keeper.IncrementFileCount(suite.ctx))

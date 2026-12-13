@@ -3,9 +3,25 @@ package keeper
 import (
 	"testing"
 
+	"cosmossdk.io/math"
 	"github.com/atlas-depin/atlas/x/storage/types"
 	"github.com/stretchr/testify/require"
 )
+
+func TestMissingReplicaCredits(t *testing.T) {
+	file := types.File{Fid: "file", Start: 20, FileSize: 10, Replicas: 4,
+		Providers: []string{"a"}, MissingSince: []int64{40, 90}}
+	credits, err := missingReplicaCredits(file, 100)
+	require.NoError(t, err)
+	require.True(t, credits.Equal(math.NewInt(1_500)))
+
+	file.MissingSince = []int64{120}
+	_, err = missingReplicaCredits(file, 100)
+	require.Error(t, err)
+	file.MissingSince = []int64{20, 30, 40, 50}
+	_, err = missingReplicaCredits(file, 100)
+	require.Error(t, err)
+}
 
 func TestClaimMissingReplica(t *testing.T) {
 	file := types.File{Fid: "file", Start: 50, Replicas: 3, Providers: []string{"a"}, MissingSince: []int64{80}}

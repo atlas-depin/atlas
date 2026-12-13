@@ -44,9 +44,29 @@ func (k msgServer) DeleteFile(goCtx context.Context, msg *types.MsgDeleteFile) (
 		return nil, err
 	}
 
-	// TODO: stray manager
+	// Settle missing replicas before the file and their timestamps are removed.
 	blockTime := ctx.BlockTime().Unix()
+	missingCredits, err := missingReplicaCredits(file, blockTime)
+	if err != nil {
+		return nil, err
+	}
+	if missingCredits.IsPositive() {
+		pool, err := k.StorageCreditPool.Get(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if missingCredits.GT(pool) {
+			return nil, errorsmod.Wrapf(types.ErrRewardPoolEmpty,
+				"missing replica credits %s exceed pool credits %s", missingCredits, pool)
+		}
+		if err := k.DistributeCreditReward(ctx, missingCredits, types.ProtocolOwnedLiquidityAccountName); err != nil {
+			return nil, err
+		}
+	}
 	rewardStart, err := k.LastRewardsTime.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
 	rewardsTimeDelta := blockTime - rewardStart
 
 	for _, address := range file.Providers {
