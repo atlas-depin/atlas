@@ -115,7 +115,12 @@ func (k Keeper) ExpireStorageSubscription(ctx context.Context, address string, s
 	// Fetch the sub to get its End and owner for removing the expiry index entry.
 	sub, err := k.SubscriptionStore.Get(ctx, key)
 	if err == nil {
+		if err := k.ExpiredSubscriptionEnds.Set(ctx, subscriptionId, sub.End.Unix()); err != nil {
+			return err
+		}
 		_ = k.RemoveExpiryIndexEntry(ctx, subscriptionId, address, sub.End.Unix())
+	} else if !errors.Is(err, collections.ErrNotFound) {
+		return err
 	}
 
 	defaultId, _ := k.GetDefaultStorageSubscriptionId(ctx, address)
@@ -133,32 +138,31 @@ func (k Keeper) ExpireStorageSubscription(ctx context.Context, address string, s
 /*
 Update the usage of a storage subscription, incremented by the amount of bytes multiplied by the number of replicas.
 */
-func (k Keeper) UpdateStorageSubscriptionUsage(ctx context.Context, address string, subscriptionId string, bytes int64, replicas int32) (string, error) {
+func (k Keeper) UpdateStorageSubscriptionUsage(ctx context.Context, address string, subscriptionId string, bytes int64, replicas int32) (types.StorageSubscription, error) {
 	sdkCtx := sdk.UnwrapSDKContext(ctx)
 
 	subscription, err := k.GetStorageSubscription(ctx, address, subscriptionId)
 	if err != nil {
-		return subscriptionId, err
+		return types.StorageSubscription{Id: subscriptionId}, err
 	}
 
 	if subscription.End.Before(sdkCtx.BlockTime()) {
-		k.ExpireStorageSubscription(ctx, address, subscriptionId)
-		return subscription.Id, types.ErrSubscriptionExpired
+		return subscription, types.ErrSubscriptionExpired
 	}
 
 	subscription.SpaceUsed += bytes * int64(replicas)
 	subscription.ReplicaSpaceUsed += bytes * (int64(replicas) - 1)
 	if subscription.SpaceUsed > subscription.SpaceAvailable {
-		return subscription.Id, types.ErrSubscriptionFull
+		return subscription, types.ErrSubscriptionFull
 	}
 
 	credits := math.NewInt(bytes * int64(replicas)).Mul(math.NewInt(int64(subscription.End.Sub(sdkCtx.BlockTime()) / time.Second)))
 	subscription.Credits = subscription.Credits.Sub(credits)
 	if subscription.Credits.LT(math.ZeroInt()) {
-		return subscription.Id, types.ErrSubscriptionInsufficientCredit
+		return subscription, types.ErrSubscriptionInsufficientCredit
 	}
 
-	return subscription.Id, k.SetStorageSubscription(ctx, address, subscription)
+	return subscription, k.SetStorageSubscription(ctx, address, subscription)
 }
 
 /*

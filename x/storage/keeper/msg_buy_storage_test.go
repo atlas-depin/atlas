@@ -10,6 +10,42 @@ import (
 	"github.com/atlas-depin/atlas/x/storage/types"
 )
 
+func (suite *KeeperTestSuite) TestMsgBuyStorage_WholeGBValidation() {
+	server, ctx := suite.setupMsgServer()
+	owner := suite.CreateTestAddress(0)
+	addr, err := sdk.AccAddressFromBech32(owner)
+	suite.Require().NoError(err)
+	suite.createTestProvider(owner, 10_000_000_000_000)
+	tests := []struct {
+		name  string
+		days  int64
+		bytes int64
+		valid bool
+	}{
+		{"minimum", 1, 1_000_000_000, true},
+		{"multiple GB", 2, 2_000_000_000, true},
+		{"fractional GB", 1, 1_500_000_000, false},
+		{"less than GB", 1, 999_999_999, false},
+		{"zero days", 0, 1_000_000_000, false},
+		{"negative days", -1, 1_000_000_000, false},
+		{"negative bytes", 1, -1, false},
+	}
+	for _, tt := range tests {
+		suite.Run(tt.name, func() {
+			if tt.valid {
+				cost := suite.keeper.GetStorageCost(ctx, tt.bytes/1_000_000_000, tt.days)
+				suite.helpers.Bank.MockSuccessfulPayment(suite.bankKeeper, addr, "uatl", cost, types.ModuleName)
+			}
+			_, err := server.BuyStorage(ctx, &types.MsgBuyStorage{Creator: owner, Duration: tt.days, Bytes: tt.bytes})
+			if tt.valid {
+				suite.Require().NoError(err)
+			} else {
+				suite.Require().Error(err)
+			}
+		})
+	}
+}
+
 func (suite *KeeperTestSuite) TestMsgBuyStorage_Success() {
 	msgServer, ctx := suite.setupMsgServer()
 
@@ -34,6 +70,21 @@ func (suite *KeeperTestSuite) TestMsgBuyStorage_Success() {
 	suite.Require().NotNil(response)
 
 	suite.assertSubscription(creator, response.SubscriptionId, msg.Bytes, msg.Duration)
+}
+
+func (suite *KeeperTestSuite) TestMsgBuyStorage_WholeGBMinimum() {
+	server, ctx := suite.setupMsgServer()
+	owner := suite.CreateTestAddress(0)
+	addr, err := sdk.AccAddressFromBech32(owner)
+	suite.Require().NoError(err)
+	suite.createTestProvider(owner, 10_000_000_000)
+	_, err = server.BuyStorage(ctx, &types.MsgBuyStorage{Creator: owner, Duration: 1, Bytes: 1_500_000_000})
+	suite.Require().ErrorContains(err, "whole number of GB")
+	cost := suite.keeper.GetStorageCost(ctx, 1, 1)
+	suite.helpers.Bank.MockSuccessfulPayment(suite.bankKeeper, addr, "uatl", cost, types.ModuleName)
+	response, err := server.BuyStorage(ctx, &types.MsgBuyStorage{Creator: owner, Duration: 1, Bytes: 1_000_000_000})
+	suite.Require().NoError(err)
+	suite.assertSubscription(owner, response.SubscriptionId, 1_000_000_000, 1)
 }
 
 func (suite *KeeperTestSuite) TestMsgBuyStorage_Success_MakeDefault() {

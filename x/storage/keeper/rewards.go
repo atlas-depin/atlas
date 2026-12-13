@@ -88,37 +88,3 @@ func (k Keeper) RewardProviders(ctx sdk.Context) error {
 	}
 	return k.LastRewardsTime.Set(ctx, t_1.Unix())
 }
-
-/*
-Distribute potential rewards from strays to POL
-*/
-func (k Keeper) RewardStrays(ctx sdk.Context) error {
-	t_r, err := k.LastRewardsTime.Get(ctx)
-	if err != nil {
-		return err
-	}
-	t_0 := t_r
-	t_1 := ctx.BlockTime().Unix()
-
-	var d_c math.Int
-	iter, _ := k.FileStore.Indexes.ByStatus.MatchExact(ctx, "STRAY")
-	for ; iter.Valid(); iter.Next() {
-		pk, _ := iter.PrimaryKey()
-		file, err := k.GetFile(ctx, pk.K3())
-		if err != nil {
-			continue
-		}
-
-		if t_0 < file.Start {
-			d_c = math.NewInt((t_1 - file.Start) * file.FileSize)
-		} else {
-			d_c = math.NewInt((t_1 - t_0) * file.FileSize)
-		}
-
-		err = k.DistributeCreditReward(ctx, d_c, types.ProtocolOwnedLiquidityAccountName)
-		if err != nil {
-			ctx.Logger().Error("Failed to distribute reward to POL for stray %s", file.Fid)
-		}
-	}
-	return nil
-}

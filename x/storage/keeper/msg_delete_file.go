@@ -2,6 +2,7 @@ package keeper
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"cosmossdk.io/collections"
@@ -36,17 +37,32 @@ func (k msgServer) DeleteFile(goCtx context.Context, msg *types.MsgDeleteFile) (
 	}
 
 	/// --- Update subscription & provider storage used
-	_, err = k.UpdateStorageSubscriptionUsage(ctx, msg.Creator, file.Subscription, -file.FileSize, file.Replicas)
+	sub, err := k.UpdateStorageSubscriptionUsage(ctx, msg.Creator, file.Subscription, -file.FileSize, file.Replicas)
 	if err != nil {
-		if err == types.ErrSubscriptionExpired {
-			return nil, nil
+		if errors.Is(err, types.ErrSubscriptionExpired) || errors.Is(err, types.ErrSubscriptionNotFound) {
+			if err := k.ExpireFile(ctx, file, &sub); err != nil {
+				return nil, err
+			}
+			return &types.MsgDeleteFileResponse{}, nil
 		}
 		return nil, err
 	}
 
-	// TODO: stray manager
+	// Settle missing replicas before the file and their timestamps are removed.
 	blockTime := ctx.BlockTime().Unix()
+	missingCredits, err := missingReplicaCredits(file, blockTime)
+	if err != nil {
+		return nil, err
+	}
+	if missingCredits.IsPositive() {
+		if err := k.DistributeCreditReward(ctx, missingCredits, types.ProtocolOwnedLiquidityAccountName); err != nil {
+			return nil, err
+		}
+	}
 	rewardStart, err := k.LastRewardsTime.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
 	rewardsTimeDelta := blockTime - rewardStart
 
 	for _, address := range file.Providers {

@@ -24,6 +24,9 @@ func (k msgServer) PostFile(goCtx context.Context, msg *types.MsgPostFile) (*typ
 	if _, err := k.addressCodec.StringToBytes(msg.Creator); err != nil {
 		return nil, errors.Wrap(err, "invalid authority address")
 	}
+	if msg.FileSize <= 0 {
+		return nil, errors.Wrap(sdkerrors.ErrInvalidRequest, "file size must be greater than zero")
+	}
 
 	if msg.Replicas == 0 {
 		msg.Replicas = 3
@@ -43,11 +46,11 @@ func (k msgServer) PostFile(goCtx context.Context, msg *types.MsgPostFile) (*typ
 	}
 
 	/// --- Update subscription
-	subscriptionId, err := k.UpdateStorageSubscriptionUsage(ctx, msg.Creator, msg.Subscription, msg.FileSize, msg.Replicas)
+	subscription, err := k.UpdateStorageSubscriptionUsage(ctx, msg.Creator, msg.Subscription, msg.FileSize, msg.Replicas)
 	if err != nil {
-		return nil, errors.Wrapf(err, "Subscription: %s", subscriptionId)
+		return nil, errors.Wrapf(err, "Subscription: %s", subscription.Id)
 	} else {
-		file.Subscription = subscriptionId
+		file.Subscription = subscription.Id
 	}
 
 	/// --- Commit file

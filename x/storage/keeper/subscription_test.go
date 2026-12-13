@@ -238,7 +238,10 @@ func (suite *KeeperTestSuite) TestUpdateStorageSubscriptionUsage_Expired() {
 	_, err = suite.keeper.UpdateStorageSubscriptionUsage(suite.ctx, owner, subId, 1000, 1)
 	suite.Require().ErrorIs(err, types.ErrSubscriptionExpired)
 
-	// Verify subscription was cleaned up
+	// EndBlocker cleans up the subscription and its provider usage.
+	_, err = suite.keeper.GetStorageSubscription(suite.ctx, owner, subId)
+	suite.Require().NoError(err)
+	suite.Require().NoError(suite.keeper.ExpireSubscriptions(suite.ctx))
 	_, err = suite.keeper.GetStorageSubscription(suite.ctx, owner, subId)
 	suite.Require().ErrorIs(err, types.ErrSubscriptionNotFound)
 }

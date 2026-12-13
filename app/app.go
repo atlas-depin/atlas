@@ -193,6 +193,7 @@ func New(
 	if err := app.registerIBCModules(appOpts); err != nil {
 		panic(err)
 	}
+	app.registerUpgradeHandlers()
 
 	// Set custom ante handler with provider ProveFile gas exemption.
 	// The default SDK ante handler is skipped in app_config.go

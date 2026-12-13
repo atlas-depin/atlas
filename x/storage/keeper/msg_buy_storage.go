@@ -128,6 +128,9 @@ func validateStorageBuy(days int64, bytes int64, denom string) (duration time.Du
 		err = fmt.Errorf("cannot buy less than a gb")
 		return
 	}
+	if bytes%1_000_000_000 != 0 {
+		return 0, 0, fmt.Errorf("storage size must be a whole number of GB")
+	}
 
 	return
 }

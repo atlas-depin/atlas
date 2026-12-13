@@ -15,4 +15,5 @@ message File {
   repeated string providers = 8;
   repeated string unstable_providers = 9;
   int64 start = 10;
+  repeated int64 missing_since = 11;
 }

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"cosmossdk.io/collections"
+	"cosmossdk.io/math"
 
 	"github.com/atlas-depin/atlas/x/storage/types"
 )
@@ -389,6 +390,14 @@ func (suite *KeeperTestSuite) TestIssueChallengeForFile_Deterministic() {
 	}
 }
 
+func (suite *KeeperTestSuite) setupMissedSubscription(owner string) {
+	subID, err := suite.keeper.SetNewStorageSubscription(suite.ctx, owner, types.StorageSubscription{
+		End: suite.ctx.BlockTime().Add(time.Hour), Credits: math.ZeroInt(),
+	})
+	suite.Require().NoError(err)
+	suite.Require().NoError(suite.keeper.SetDefaultStorageSubscriptionId(suite.ctx, owner, subID))
+}
+
 func (suite *KeeperTestSuite) TestHandleMissedChallenges_NoneExpired() {
 	suite.ctx = suite.ctx.WithBlockHeight(100)
 
@@ -436,6 +445,7 @@ func (suite *KeeperTestSuite) TestHandleMissedChallenges_FirstMissDestabilizes()
 	suite.ctx = suite.ctx.WithBlockHeight(200)
 
 	owner := suite.CreateTestAddress(0)
+	suite.setupMissedSubscription(owner)
 	provider := suite.CreateTestAddress(1)
 
 	suite.Require().NoError(suite.keeper.SetProvider(suite.ctx, types.Provider{
@@ -481,6 +491,7 @@ func (suite *KeeperTestSuite) TestHandleMissedChallenges_SecondMissRemovesProvid
 	suite.ctx = suite.ctx.WithBlockHeight(300)
 
 	owner := suite.CreateTestAddress(0)
+	suite.setupMissedSubscription(owner)
 	provider := suite.CreateTestAddress(1)
 	otherProvider := suite.CreateTestAddress(2)
 
@@ -526,6 +537,7 @@ func (suite *KeeperTestSuite) TestHandleMissedChallenges_SecondMissRemovesProvid
 	suite.Require().NoError(err)
 	suite.NotContains(updatedFile.Providers, provider)
 	suite.NotContains(updatedFile.UnstableProviders, provider)
+	suite.Equal([]int64{suite.ctx.BlockTime().Unix()}, updatedFile.MissingSince)
 	updatedProvider, err := suite.keeper.GetProvider(suite.ctx, provider)
 	suite.Require().NoError(err)
 	suite.Equal(int64(0), updatedProvider.SpaceUsed)
@@ -543,6 +555,7 @@ func (suite *KeeperTestSuite) TestHandleMissedChallenges_LastProviderRemoved_Fil
 	suite.ctx = suite.ctx.WithBlockHeight(300)
 
 	owner := suite.CreateTestAddress(0)
+	suite.setupMissedSubscription(owner)
 	provider := suite.CreateTestAddress(1)
 
 	suite.Require().NoError(suite.keeper.SetProvider(suite.ctx, types.Provider{
@@ -579,6 +592,25 @@ func (suite *KeeperTestSuite) TestHandleMissedChallenges_LastProviderRemoved_Fil
 	suite.Require().NoError(err)
 	suite.Equal("DEAD", updatedFile.Status)
 	suite.Empty(updatedFile.Providers)
+}
+
+func (suite *KeeperTestSuite) TestHandleMissedChallenges_ExpiredSubscription() {
+	suite.ctx = suite.ctx.WithBlockHeight(300)
+	provider := suite.CreateTestAddress(1)
+	suite.Require().NoError(suite.keeper.SetProvider(suite.ctx, types.Provider{
+		Address: provider, SpaceUsed: 500, SpaceAvailable: 1000,
+	}))
+	file := suite.createTestFile("expired-miss", suite.CreateTestAddress(0), 100, 3, []string{provider})
+	suite.Require().NoError(suite.keeper.SetChallenge(suite.ctx, types.StorageChallenge{
+		ChallengeId: "expired-miss", FileId: file.Fid, Provider: provider, DeadlineHeight: 200,
+	}))
+	suite.keeper.HandleMissedChallenges(suite.ctx)
+	_, err := suite.keeper.GetFile(suite.ctx, file.Fid)
+	suite.Require().ErrorIs(err, types.ErrFileNotFound)
+	updated, err := suite.keeper.GetProvider(suite.ctx, provider)
+	suite.Require().NoError(err)
+	suite.Equal(int64(500), updated.SpaceUsed)
+	suite.Equal(int64(0), updated.CreditDelta)
 }
 
 func (suite *KeeperTestSuite) TestStartChallengeRound_LargeFileSet_NoCrash_AdvancesCursor() {

@@ -37,6 +37,9 @@ func validateStorageExpand(days int64, bytes int64, denom string) (duration time
 			err = fmt.Errorf("cannot buy less than a gb")
 			return
 		}
+		if bytes%1_000_000_000 != 0 {
+			return 0, 0, fmt.Errorf("storage size must be a whole number of GB")
+		}
 	}
 	return
 }
@@ -86,6 +89,7 @@ func (k msgServer) ExpandStorage(goCtx context.Context, msg *types.MsgExpandStor
 	newSeconds := math.NewInt(msg.Duration).Mul(math.NewInt(24 * 60 * 60))
 
 	// Extend end time & Increase space available
+	oldEnd := subscription.End
 	subscription.End = subscription.End.Add(duration)
 	subscription.SpaceAvailable += msg.Bytes * 3 // Multiply by replicas
 
@@ -112,6 +116,16 @@ func (k msgServer) ExpandStorage(goCtx context.Context, msg *types.MsgExpandStor
 	err = k.StorageCreditPool.Set(ctx, cpool.Add(additionalCredits))
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to update storage credit pool")
+	}
+
+	// Keep the expiry index in sync with the subscription's new end time.
+	if !subscription.End.Equal(oldEnd) {
+		if err := k.RemoveExpiryIndexEntry(ctx, subscription.Id, msg.Creator, oldEnd.Unix()); err != nil {
+			return nil, err
+		}
+		if err := k.AddExpiryIndexEntry(ctx, subscription.Id, msg.Creator, subscription.End.Unix()); err != nil {
+			return nil, err
+		}
 	}
 
 	// Save updated subscription

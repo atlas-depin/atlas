@@ -15,6 +15,7 @@ var (
 	ErrProviderNotFound            = errors.Register(ModuleName, 2104, "provider not found")
 	ErrProviderFull                = errors.Register(ModuleName, 2105, "insufficient provider storage. cannot exceed space available.")
 	ErrProviderCapacityTooLow      = errors.Register(ModuleName, 2106, "new capacity cannot be less than current space used")
+	ErrProviderAddressRetired      = errors.Register(ModuleName, 2107, "provider address has been retired; use a new address")
 
 	ErrFileAlreadyExists = errors.Register(ModuleName, 2201, "file already exists")
 	ErrFileNotFound      = errors.Register(ModuleName, 2204, "file not found")

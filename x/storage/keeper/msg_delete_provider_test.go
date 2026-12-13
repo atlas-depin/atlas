@@ -47,6 +47,29 @@ func (suite *KeeperTestSuite) TestDeleteProvider_Success() {
 	// Verify provider is gone
 	_, err = suite.keeper.GetProvider(ctx, creator)
 	suite.Require().ErrorIs(err, types.ErrProviderNotFound)
+
+	// The old address cannot register again, but a new address can.
+	suite.helpers.Bank.MockSuccessfulPayment(suite.bankKeeper, creatorAddr, "uatl", deposit, types.ProviderDepositAccountName)
+	_, err = msgServer.RegisterProvider(ctx, regMsg)
+	suite.Require().ErrorIs(err, types.ErrProviderAddressRetired)
+	newCreator := suite.CreateTestAddress(1)
+	newAddr, err := sdk.AccAddressFromBech32(newCreator)
+	suite.Require().NoError(err)
+	suite.helpers.Bank.MockSuccessfulPayment(suite.bankKeeper, newAddr, "uatl", deposit, types.ProviderDepositAccountName)
+	_, err = msgServer.RegisterProvider(ctx, &types.MsgRegisterProvider{
+		Creator: newCreator, Hostname: "new-provider", Capacity: 1_000_000_000_000,
+	})
+	suite.Require().NoError(err)
+	providers, err := suite.keeper.GetAllProviders(ctx)
+	suite.Require().NoError(err)
+	suite.Require().Len(providers, 1)
+	suite.Equal(newCreator, providers[0].Address)
+	var iterated []string
+	suite.Require().NoError(suite.keeper.IterateAllProviders(ctx, func(address string, _ types.Provider) bool {
+		iterated = append(iterated, address)
+		return false
+	}))
+	suite.Equal([]string{newCreator}, iterated)
 }
 
 func (suite *KeeperTestSuite) TestDeleteProvider_InvalidCreator() {
