@@ -3,6 +3,7 @@ package keeper_test
 import (
 	"time"
 
+	"cosmossdk.io/collections"
 	"cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 
@@ -64,6 +65,31 @@ func (suite *KeeperTestSuite) TestExpandStorage_RejectsFractionalGB() {
 	sub, err := suite.keeper.GetStorageSubscription(ctx, owner, subID)
 	suite.Require().NoError(err)
 	suite.Equal(int64(3_000_000_000), sub.SpaceAvailable)
+}
+
+func (suite *KeeperTestSuite) TestExpandStorage_UpdatesExpiryIndex() {
+	server, ctx := suite.setupMsgServer()
+	owner := suite.CreateTestAddress(0)
+	addr, err := sdk.AccAddressFromBech32(owner)
+	suite.Require().NoError(err)
+	oldEnd := ctx.BlockTime().Truncate(time.Second).Add(time.Hour)
+	subID, err := suite.keeper.SetNewStorageSubscription(ctx, owner, types.StorageSubscription{
+		End: oldEnd, SpaceAvailable: 3_000_000_000, Credits: math.ZeroInt(),
+	})
+	suite.Require().NoError(err)
+	cost := suite.keeper.GetStorageCost(ctx, 1, 1)
+	suite.helpers.Bank.MockSuccessfulPayment(suite.bankKeeper, addr, "uatl", cost, types.ModuleName)
+	_, err = server.ExpandStorage(ctx, &types.MsgExpandStorage{Creator: owner, SubscriptionId: subID, Duration: 1})
+	suite.Require().NoError(err)
+	newEnd := oldEnd.Add(24 * time.Hour)
+	suite.False(suite.keeper.SubscriptionExpiryIndex.Has(ctx, collections.Join3(oldEnd.Unix(), subID, owner)))
+	suite.True(suite.keeper.SubscriptionExpiryIndex.Has(ctx, collections.Join3(newEnd.Unix(), subID, owner)))
+	suite.Require().NoError(suite.keeper.ExpireSubscriptions(ctx.WithBlockTime(oldEnd.Add(time.Second))))
+	_, err = suite.keeper.GetStorageSubscription(ctx, owner, subID)
+	suite.Require().NoError(err)
+	suite.Require().NoError(suite.keeper.ExpireSubscriptions(ctx.WithBlockTime(newEnd.Add(time.Second))))
+	_, err = suite.keeper.GetStorageSubscription(ctx, owner, subID)
+	suite.Require().ErrorIs(err, types.ErrSubscriptionNotFound)
 }
 
 func (suite *KeeperTestSuite) TestMsgExpandStorage_Success_ExtendDurationOnly() {
